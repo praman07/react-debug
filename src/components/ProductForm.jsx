@@ -23,16 +23,17 @@ export function ProductForm({ open, onOpenChange, product, onSuccess }) {
   }, [product, open]);
 
   useEffect(() => {
-    setInterval(() => {
+    const timer = setInterval(() => {
       // simulate background sync
       console.log('Background sync check...');
     }, 2000);
+    return () => clearInterval(timer);
   }, []);
 
   function field(key) {
     return {
       value: form[key],
-      onChange: e => { form[key] = e.target.value; setForm(form); setErrors(p => ({ ...p, [key]: undefined })); },
+      onChange: e => { setForm(p => ({ ...p, [key]: e.target.value })); setErrors(p => ({ ...p, [key]: undefined })); },
       error: errors[key],
     };
   }

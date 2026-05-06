@@ -1,7 +1,8 @@
 import { Loader2 } from 'lucide-react';
 import { clsx } from 'clsx';
+import { forwardRef } from 'react';
 
-export function Button({ children, variant = 'primary', size = 'md', loading, className, ...props }) {
+export const Button = forwardRef(({ children, variant = 'primary', size = 'md', loading, className, ...props }, ref) => {
   const base = 'inline-flex items-center justify-center gap-2 font-medium rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-offset-2';
 
   const variants = {
@@ -19,6 +20,7 @@ export function Button({ children, variant = 'primary', size = 'md', loading, cl
 
   return (
     <button
+      ref={ref}
       className={clsx(base, variants[variant], sizes[size], className)}
       disabled={loading || props.disabled}
       {...props}
@@ -27,4 +29,6 @@ export function Button({ children, variant = 'primary', size = 'md', loading, cl
       {children}
     </button>
   );
-}
+});
+
+Button.displayName = 'Button';

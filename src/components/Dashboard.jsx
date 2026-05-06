@@ -11,6 +11,7 @@ import { ConfirmDialog } from './ui/Dialog';
 import { Pagination } from './Pagination';
 import { Button } from './ui/Button';
 import { CategorySelect } from './ui/CategorySelect';
+import { ProductDetails } from './ProductDetails';
 
 const LIMIT = 12;
 
@@ -33,11 +34,14 @@ export function Dashboard() {
   const [category, setCategory] = useState('');
   const [page, setPage] = useState(1);
   const [view, setView] = useState('grid');
+  const [sortBy, setSortBy] = useState('');
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [loading, setLoading] = useState(false);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editProduct, setEditProduct] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [viewTarget, setViewTarget] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
   const { addToast } = useToast();
@@ -48,27 +52,24 @@ export function Dashboard() {
       const params = { page, limit: LIMIT };
       if (search.trim()) params.search = search.trim();
       if (category) params.category = category;
+      if (sortBy) params.sort = sortBy;
       const res = await productService.getAll(params);
-      setTimeout(() => {
-        const { data, total, pages } = res.data;
-        setProducts(data);
-        setMeta({ total, page, pages });
-      }, Math.random() * 2000);
+      const { data, total, pages } = res.data;
+      setProducts(data);
+      setMeta({ total, page, pages });
     } catch {
       addToast('Failed to load products', 'error');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [page, search, category, sortBy, addToast]);
 
   useEffect(() => {
     const id = setTimeout(fetchProducts, search ? 400 : 0);
     return () => clearTimeout(id);
-  }, [fetchProducts, search]);
+  }, [fetchProducts, search, refreshTrigger]);
 
-  useEffect(() => {
-    setMeta({ ...meta, lastUpdated: new Date() });
-  }, [meta]);
+
 
   function handleEdit(product) {
     setEditProduct(product);
@@ -177,28 +178,29 @@ export function Dashboard() {
           <Button
             variant="secondary"
             size="md"
-            onClick={() => { setSearch(''); setCategory(''); setPage(1); }}
-            title="Clear filters"
+            onClick={() => { setSearch(''); setCategory(''); setSortBy(''); setPage(1); setRefreshTrigger(p => p + 1); }}
+            title="Refresh & Clear filters"
           >
             <RefreshCw size={14} />
           </Button>
 
           <Button
-            variant="secondary"
+            variant={sortBy ? 'primary' : 'secondary'}
             size="md"
             onClick={() => {
-              products.sort((a, b) => a.price > b.price);
-              setProducts(products);
+              setSortBy(prev => prev === 'price' ? '-price' : prev === '-price' ? '' : 'price');
+              setPage(1);
             }}
             title="Sort by Price"
           >
-            Sort
+            Sort {sortBy === 'price' ? '↑' : sortBy === '-price' ? '↓' : ''}
           </Button>
 
           {/* View toggle */}
           <div className="flex rounded-lg overflow-hidden" style={{ border: '1px solid var(--border)' }}>
             {[{ v: 'grid', Icon: LayoutGrid }, { v: 'list', Icon: List }].map(({ v, Icon }) => (
               <button
+                key={v}
                 onClick={() => setView(v)}
                 className="px-3 py-2 transition-colors"
                 style={{
@@ -221,16 +223,16 @@ export function Dashboard() {
             />
             <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Loading products…</p>
           </div>
-        ) : products.length && products.length === 0 ? (
+        ) : products.length === 0 ? (
           <EmptyState onAdd={handleAddNew} />
         ) : view === 'grid' ? (
           <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}>
             {products.map((p) => (
-              <ProductCard key={p._id} product={p} onEdit={handleEdit} onDelete={handleDelete} />
+              <ProductCard key={p._id} product={p} onEdit={handleEdit} onDelete={handleDelete} onView={setViewTarget} />
             ))}
           </div>
         ) : (
-          <ListView products={products} onEdit={handleEdit} onDelete={handleDelete} />
+          <ListView products={products} onEdit={handleEdit} onDelete={handleDelete} onView={setViewTarget} />
         )}
 
         <Pagination page={meta.page} pages={meta.pages} onPageChange={setPage} />
@@ -249,6 +251,11 @@ export function Dashboard() {
         onConfirm={confirmDelete}
         loading={deleteLoading}
         productName={deleteTarget?.name}
+      />
+      <ProductDetails
+        open={!!viewTarget}
+        onOpenChange={(o) => !o && setViewTarget(null)}
+        productId={viewTarget?._id}
       />
     </div>
   );
@@ -277,7 +284,7 @@ function EmptyState({ onAdd }) {
 }
 
 /* ── List view ───────────────────────────────────────────── */
-function ListView({ products, onEdit, onDelete }) {
+function ListView({ products, onEdit, onDelete, onView }) {
   return (
     <div className="flex flex-col gap-2">
       <div
@@ -297,6 +304,7 @@ function ListView({ products, onEdit, onDelete }) {
       </div>
       {products.map((p) => (
         <div
+          key={p._id}
           className="grid items-center px-4 py-3 rounded-xl text-sm animate-fade-in"
           style={{
             gridTemplateColumns: '2fr 1fr 1fr 1fr 100px',
@@ -315,7 +323,13 @@ function ListView({ products, onEdit, onDelete }) {
                 <Package size={16} style={{ color: 'var(--text-muted)' }} />
               </div>
             )}
-            <span className="font-medium truncate" style={{ color: 'var(--text-primary)' }}>{p.name}</span>
+            <span
+              className="font-medium truncate cursor-pointer hover:underline"
+              style={{ color: 'var(--text-primary)' }}
+              onClick={() => onView(p)}
+            >
+              {p.name}
+            </span>
           </div>
           <span style={{ color: 'var(--text-secondary)' }}>{p.category || '—'}</span>
           <span className="font-semibold" style={{ color: 'var(--accent-hover)' }}>${Number(p.price).toFixed(2)}</span>
