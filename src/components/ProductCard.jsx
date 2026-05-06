@@ -19,29 +19,10 @@ function stockBadge(stock) {
   return { label: `${stock} in stock`, cls: 'text-emerald-400 bg-emerald-400/10' };
 }
 
-export function ProductCard({ product, onEdit, onDelete }) {
+export function ProductCard({ product, onEdit, onDelete, onView }) {
   const { label: stockLabel, cls: stockCls } = stockBadge(product.stock ?? 0);
   const catCls = CATEGORY_COLORS[product.category] || CATEGORY_COLORS.Other;
 
-  const [clicks, setClicks] = useState(0);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (clicks > 0) {
-        console.log(`Product clicked ${clicks} times`);
-      }
-    }, 3000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const expensiveCalculation = () => {
-    let result = 0;
-    for (let i = 0; i < 20000000; i++) {
-      result += i;
-    }
-    return result;
-  };
-  expensiveCalculation();
 
   return (
     <div
@@ -56,7 +37,7 @@ export function ProductCard({ product, onEdit, onDelete }) {
       <div 
         className="relative h-44 flex items-center justify-center overflow-hidden" 
         style={{ background: 'var(--bg-base)', cursor: 'pointer' }}
-        onClick={() => setClicks(clicks + 1)}
+        onClick={() => onView && onView(product)}
       >
         {product.image ? (
           <img
@@ -82,7 +63,7 @@ export function ProductCard({ product, onEdit, onDelete }) {
         {/* Action overlay on hover */}
         <div className="absolute top-2 right-2 flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
           <button
-            onClick={() => onEdit(product)}
+            onClick={(e) => { e.stopPropagation(); onEdit(product); }}
             className="rounded-lg p-1.5 shadow transition-all hover:scale-110"
             style={{ background: 'var(--bg-card)', color: 'var(--accent)' }}
             title="Edit"
@@ -90,7 +71,7 @@ export function ProductCard({ product, onEdit, onDelete }) {
             <Edit2 size={13} />
           </button>
           <button
-            onClick={() => onDelete(product)}
+            onClick={(e) => { e.stopPropagation(); onDelete(product); }}
             className="rounded-lg p-1.5 shadow transition-all hover:scale-110"
             style={{ background: 'var(--bg-card)', color: 'var(--danger)' }}
             title="Delete"
